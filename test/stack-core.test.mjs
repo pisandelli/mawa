@@ -3,7 +3,9 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
-import { doctorProject, inspectNuxtDaredashApp, listStackTemplates, loadStackTemplate } from '../lib/stack-core.mjs';
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { doctorProject, inspectNuxtDaredashApp, listStackTemplates, loadStackTemplate, verifySetupRoute } from '../lib/stack-core.mjs';
 
 const templateRoot = resolve(import.meta.dirname, '..', 'templates', 'stacks', 'nuxt-daredash');
 
@@ -60,4 +62,27 @@ test('doctor only runs at the setup stage and never writes a report', () => {
     assert.equal(report.baseline, 'missing');
     assert.equal(report.config.status, 'not-created');
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('rejects a foreign HTTP 200 on an occupied port', { skip: process.platform !== 'linux' }, async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'mawa-route-collision-'));
+  const foreign = createServer((_req, res) => res.end('foreign server'));
+  let child;
+  try {
+    mkdirSync(resolve(root, '.mawa/setup'), { recursive: true });
+    writeFileSync(resolve(root, '.mawa/manifest.json'), JSON.stringify({ schemaVersion: 1 }));
+    writeFileSync(resolve(root, '.mawa/state.json'), JSON.stringify({ schemaVersion: 1, currentStage: 'setup-apply' }));
+    writeFileSync(resolve(root, '.mawa/setup/selection.json'), JSON.stringify({ appRoot: '.' }));
+    writeFileSync(resolve(root, '.mawa/setup/validation-execution.json'), JSON.stringify({ results: [{ id: 'typecheck', exitCode: 0 }, { id: 'lint', exitCode: 0 }] }));
+    await new Promise((resolveListen, reject) => { foreign.once('error', reject); foreign.listen(0, '127.0.0.1', resolveListen); });
+    const port = foreign.address().port;
+    await assert.rejects(verifySetupRoute(root, { confirmed: true, port, attempts: 3, intervalMs: 50, serverFactory: () => { child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { detached: true, stdio: 'ignore' }); return child; } }), /owned Nuxt server/);
+    const evidence = JSON.parse(readFileSync(resolve(root, '.mawa/setup/route-verification.json'), 'utf8'));
+    assert.equal(evidence.ownedServer, false);
+    assert.notEqual(evidence.status, 200);
+  } finally {
+    child?.kill('SIGTERM');
+    await new Promise((resolveClose) => foreign.close(resolveClose));
+    rmSync(root, { recursive: true, force: true });
+  }
 });

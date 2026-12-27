@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
-import { abortInitialization, approveCurrentGate, auditProject, getAgentHandoff, getBriefingProgress, getContext, getNext, getStatus, initProject, replaceRawBriefing, validateCriticalBriefing, validateRawBriefing } from '../lib/project-core.mjs';
+import { abortInitialization, approveCurrentGate, auditProject, getAgentHandoff, getBriefingProgress, getContext, getNext, getStatus, initProject, replaceRawBriefing, validateCriticalBriefing, validateRawBriefing, validateSetupCompleted } from '../lib/project-core.mjs';
 import { applyNuxtConfigPatch, createNuxtConfigPatchProposal, createSetupPlan, executeSetupDependencies, executeSetupScaffold, executeSetupValidations, verifySetupRoute } from '../lib/stack-core.mjs';
 
 function project() {
@@ -315,6 +315,9 @@ test('records a minimal Nuxt configuration patch proposal without changing the a
     approveCurrentGate(root);
     mkdirSync(resolve(root, 'web'), { recursive: true });
     writeFileSync(resolve(root, 'web/package.json'), JSON.stringify({ dependencies: { nuxt: '4.6.4' } }));
+    mkdirSync(resolve(root, 'web/public'), { recursive: true });
+    writeFileSync(resolve(root, 'web/public/robots.txt'), 'User-agent: *\n');
+    writeFileSync(resolve(root, 'web/README.md'), '# Test app\n');
     const config = "export default defineNuxtConfig({\n  compatibilityDate: '2026-01-01',\n})\n";
     writeFileSync(resolve(root, 'web/nuxt.config.ts'), config);
     createSetupPlan(root, { appRoot: 'web' });
@@ -330,6 +333,8 @@ test('records a minimal Nuxt configuration patch proposal without changing the a
     assert.equal(applied.status, 'proposed');
     assert.match(readFileSync(resolve(root, 'web/nuxt.config.ts'), 'utf8'), /daredash: \{ prefix: 'dd', debug: false \}/);
     assert.ok(existsSync(resolve(root, applied.evidence)));
+    assert.throws(() => executeSetupDependencies(root, { confirmed: true, runner: () => ({ status: 1, stderr: 'simulated failure' }) }), /failed/i);
+    assert.throws(() => executeSetupValidations(root, { confirmed: true }), /failed or is incomplete/i);
     const dependencyCommands = [];
     const dependencies = executeSetupDependencies(root, {
       confirmed: true,
@@ -340,15 +345,34 @@ test('records a minimal Nuxt configuration patch proposal without changing the a
     });
     assert.equal(dependencies.commands, 4);
     assert.equal(dependencyCommands.length, 4);
+    writeFileSync(resolve(root, 'web/pnpm-lock.yaml'), 'lockfileVersion: "9.0"\n');
     assert.ok(dependencyCommands.every((command) => command.executable === 'pnpm' && command.cwd === resolve(root, 'web')));
     assert.ok(existsSync(resolve(root, dependencies.evidence)));
+    assert.ok(readdirSync(resolve(root, '.mawa/setup')).some((name) => name.startsWith('dependencies-execution-failed-')));
+    assert.throws(() => executeSetupValidations(root, { confirmed: true, runner: () => ({ status: 1, stderr: 'simulated failure' }) }), /failed/i);
     const validation = executeSetupValidations(root, { confirmed: true, runner: () => ({ status: 0, stdout: 'passed', stderr: '' }) });
+    assert.ok(readdirSync(resolve(root, '.mawa/setup')).some((name) => name.startsWith('validation-execution-failed-')));
     assert.equal(validation.commands, 2);
     assert.match(readFileSync(resolve(root, validation.landing), 'utf8'), /template lang="pug"/);
     assert.ok(existsSync(resolve(root, validation.evidence)));
-    const route = await verifySetupRoute(root, { confirmed: true, port: 39999, serverFactory: () => ({ kill: () => {} }), request: async () => 200 });
+    const route = await verifySetupRoute(root, { confirmed: true, port: 39999, serverFactory: () => ({ pid: 123, kill: () => {} }), ownsPort: () => true, request: async () => 200 });
     assert.equal(route.status, 200);
     assert.ok(existsSync(resolve(root, route.evidence)));
+    const routeRecord = JSON.parse(readFileSync(resolve(root, route.evidence), 'utf8'));
+    writeFileSync(resolve(root, route.evidence), JSON.stringify({ ...routeRecord, ownedServer: false }));
+    assert.match(validateSetupCompleted(root).join('\n'), /identity of the server/);
+    assert.throws(() => approveCurrentGate(root), /Approval blocked/);
+    assert.equal(getStatus(root).currentStage, 'setup-apply');
+    writeFileSync(resolve(root, route.evidence), JSON.stringify(routeRecord));
+    const patchedConfig = readFileSync(resolve(root, 'web/nuxt.config.ts'), 'utf8');
+    writeFileSync(resolve(root, 'web/nuxt.config.ts'), `${patchedConfig}\n// changed after review\n`);
+    assert.match(validateSetupCompleted(root).join('\n'), /changed after patch/);
+    writeFileSync(resolve(root, 'web/nuxt.config.ts'), patchedConfig);
+    assert.deepEqual(validateSetupCompleted(root), []);
+    assert.equal(approveCurrentGate(root).currentStage, 'discovery');
+    assert.deepEqual(auditProject(root), []);
+    assert.match(execFileSync('git', ['show', '--format=', '--name-only', 'HEAD'], { cwd: root, encoding: 'utf8' }), /web\/nuxt\.config\.ts/);
+    assert.match(execFileSync('git', ['show', '--format=', '--name-only', 'HEAD'], { cwd: root, encoding: 'utf8' }), /web\/public\/robots\.txt/);
   } finally { cleanup(root); }
 });
 

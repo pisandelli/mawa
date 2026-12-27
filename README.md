@@ -18,11 +18,11 @@ The current beta supports:
 - a critical-interview ledger and Project Brief templates;
 - auditable Git decisions and evidence hashes;
 - agent handoffs with an optional local Codex CLI launch;
-- certified-stack inspection and setup planning for Nuxt + DareDash;
+- Nuxt + DareDash setup planning, execution, validation and human approval;
 - a recoverable abort before the first workflow approval.
 
-The CLI blocks transitions for stages that are not implemented yet. It does not claim
-to execute setup recipes, generate layouts, or implement application modules.
+Discovery, layout and application implementation are not implemented yet. Setup route
+ownership verification currently requires Linux.
 
 ## Use it locally
 
@@ -70,6 +70,16 @@ npm test
 
 The test suite creates temporary Git repositories to verify approvals, evidence,
 rollback behavior, and stack planning.
+
+To exercise setup without conducting an interview, run `npm run test:setup:fixture`.
+It creates a fresh temporary Git repository with fictional briefing documents and
+simulated approvals, then prints the directory and the command for starting setup.
+This helper is for development tests only and is not included in the CLI package.
+
+For an end-to-end setup test with real package downloads, run
+`npm run test:setup:real`. It creates a disposable project, simulates approvals,
+executes the setup, checks the root route and audit, and prints the project path.
+The route ownership check currently requires Linux.
 
 ## Distribution status
 

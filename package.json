@@ -20,6 +20,8 @@
   },
   "scripts": {
     "mawa": "node bin/mawa.mjs",
+    "test:setup:fixture": "node scripts/create-setup-test.mjs",
+    "test:setup:real": "node scripts/test-setup-real.mjs",
     "test": "node --test test/**/*.test.mjs"
   },
   "engines": {

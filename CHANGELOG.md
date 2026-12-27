@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Validate Nuxt setup with a real temporary project and a repeatable test fixture.
+- Record the completed setup gate and track generated application files.
+- Correct the pinned setup dependencies, generated landing and route process check.
+- Preserve failed installation, validation and route attempts when retrying.
+
 - MAWA v2 engine development.
 - No package has been published from this repository.
 - Added an interactive critical-interview control menu, coverage progress, and

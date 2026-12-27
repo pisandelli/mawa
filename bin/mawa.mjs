@@ -323,20 +323,42 @@ async function setupApplyCommand(options) {
   const validationEvidence = resolve(root, '.mawa', 'setup', 'validation-execution.json');
   const routeEvidence = resolve(root, '.mawa', 'setup', 'route-verification.json');
   intro('MAWA — aplicar setup aprovado');
-  if (existsSync(routeEvidence)) return outro('A rota já foi verificada. O gate humano final de setup é o próximo passo.');
+  if (existsSync(routeEvidence)) {
+    const route = JSON.parse(readFileSync(routeEvidence, 'utf8'));
+    if (route.status === 200 && !route.failure && route.ownedServer === true) return outro('A rota foi verificada. Revise as evidências e execute mawa approve para aprovar o setup.');
+    log.warn('A verificação anterior falhou ou não identifica o servidor; uma nova tentativa preservará a evidência anterior.');
+  }
   if (existsSync(validationEvidence)) {
+    const validation = JSON.parse(readFileSync(validationEvidence, 'utf8'));
+    const valid = Array.isArray(validation.results) && ['typecheck', 'lint'].every((id) => validation.results.some((item) => item.id === id && item.exitCode === 0)) && validation.results.every((item) => item.exitCode === 0);
+    if (!valid) {
+      if (!await confirm('As validações anteriores falharam. Tentar novamente e preservar a evidência anterior?', false)) return cancel('Nova tentativa cancelada.');
+      const task = spinner(); task.start('Executando nova tentativa das validações');
+      try { const result = executeSetupValidations(root, { confirmed: true }); task.stop('Validações concluídas'); return outro(`Evidência: ${result.evidence}`); }
+      catch (error) { task.stop('Validação falhou'); throw error; }
+    }
     if (!await confirm('Iniciar Nuxt temporariamente e verificar HTTP 200 na rota /?', false)) return cancel('Verificação cancelada. Nenhum servidor foi iniciado.');
     const task = spinner();
     task.start('Verificando a rota / em um servidor Nuxt temporário');
-    const result = await verifySetupRoute(root, { confirmed: true });
+    let result;
+    try { result = await verifySetupRoute(root, { confirmed: true }); } catch (error) { task.stop('Verificação falhou'); throw error; }
     task.stop('Rota verificada');
     return outro(`HTTP ${result.status} registrado em ${result.evidence}. O gate final de setup é o próximo passo.`);
   }
   if (existsSync(dependenciesEvidence)) {
+    const dependencyResults = JSON.parse(readFileSync(dependenciesEvidence, 'utf8')).results;
+    const selection = JSON.parse(readFileSync(resolve(root, '.mawa', 'setup', 'selection.json'), 'utf8'));
+    if (!Array.isArray(dependencyResults) || dependencyResults.length !== (selection.templateLanguage === 'pug' ? 4 : 3) || dependencyResults.some((item) => item.exitCode !== 0)) {
+      if (!await confirm('A instalação anterior falhou. Tentar novamente e preservar a evidência anterior?', false)) return cancel('Nova tentativa cancelada.');
+      const task = spinner(); task.start('Executando nova tentativa da instalação');
+      try { const result = executeSetupDependencies(root, { confirmed: true }); task.stop('Dependências instaladas'); return outro(`Evidência: ${result.evidence}`); }
+      catch (error) { task.stop('Instalação falhou'); throw error; }
+    }
     if (!await confirm('Executar typecheck, lint e testes disponíveis? A landing mínima será criada se estiver ausente.', false)) return cancel('Validação cancelada. Nenhum comando foi executado.');
     const task = spinner();
     task.start('Executando validações e registrando evidências');
-    const result = executeSetupValidations(root, { confirmed: true });
+    let result;
+    try { result = executeSetupValidations(root, { confirmed: true }); } catch (error) { task.stop('Validação falhou'); throw error; }
     task.stop('Validações concluídas');
     log.info(`Comandos executados: ${result.commands}`);
     log.info(`Landing: ${result.landing}`);
@@ -346,7 +368,8 @@ async function setupApplyCommand(options) {
     if (!await confirm('Executar a receita de dependências certificadas? Cada comando e resultado será registrado.', false)) return cancel('Instalação cancelada. Nenhum comando foi executado.');
     const task = spinner();
     task.start('Instalando dependências certificadas e registrando evidências');
-    const result = executeSetupDependencies(root, { confirmed: true });
+    let result;
+    try { result = executeSetupDependencies(root, { confirmed: true }); } catch (error) { task.stop('Instalação falhou'); throw error; }
     task.stop('Receita de dependências concluída');
     log.info(`Comandos executados: ${result.commands}`);
     log.info(`Evidência: ${result.evidence}`);
@@ -356,7 +379,8 @@ async function setupApplyCommand(options) {
     if (!await confirm('Aplicar o patch Nuxt revisado? O MAWA verificará os hashes antes de alterar o arquivo.', false)) return cancel('Aplicação cancelada. Nenhum arquivo foi alterado.');
     const task = spinner();
     task.start('Verificando e aplicando o patch Nuxt revisado');
-    const result = applyNuxtConfigPatch(root, { confirmed: true });
+    let result;
+    try { result = applyNuxtConfigPatch(root, { confirmed: true }); } catch (error) { task.stop('Aplicação do patch falhou'); throw error; }
     task.stop('Patch Nuxt aplicado');
     log.info(`Evidência: ${result.evidence}`);
     return outro('O patch foi aplicado. A instalação das dependências certificadas é o próximo passo.');
@@ -364,7 +388,8 @@ async function setupApplyCommand(options) {
   if (!await confirm('Executar a receita scaffold-nuxt-minimal? Ela criará a aplicação no diretório aprovado.', false)) return cancel('Execução cancelada. Nenhum comando foi executado.');
   const task = spinner();
   task.start('Executando scaffold certificado e registrando evidências');
-  const result = executeSetupScaffold(root, { confirmed: true });
+  let result;
+  try { result = executeSetupScaffold(root, { confirmed: true }); } catch (error) { task.stop('Scaffold falhou'); throw error; }
   task.stop('Scaffold concluído');
   log.info(`Evidência: ${result.evidence}`);
   log.info(`Proposta de patch: ${result.patch.proposal}`);
