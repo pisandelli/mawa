@@ -71,6 +71,15 @@ npm test
 The test suite creates temporary Git repositories to verify approvals, evidence,
 rollback behavior, and stack planning.
 
+For the Nuxt + DareDash stack, `templates/stacks/nuxt-daredash/dependencies.json`
+is the source of package versions, Git commits, and the scaffold tool version.
+Recipes reference catalog entries; the setup plan and executor resolve those same
+entries. When updating the catalog, review compatibility, bump the stack template
+version, and rerun both the unit suite and the real setup test. Existing projects
+continue using their approved snapshots; updates are not applied automatically.
+The scaffold template itself comes from an external source and is not locked by the
+catalog. Its transitive dependencies are fixed by each project's generated lockfile.
+
 To exercise setup without conducting an interview, run `npm run test:setup:fixture`.
 It creates a fresh temporary Git repository with fictional briefing documents and
 simulated approvals, then prints the directory and the command for starting setup.

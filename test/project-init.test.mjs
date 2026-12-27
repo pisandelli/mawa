@@ -274,9 +274,14 @@ test('creates, freezes, and approves a setup plan before setup execution', () =>
     assert.equal(result.selection.appRoot, 'web');
     assert.ok(existsSync(resolve(root, result.plan)));
     assert.ok(existsSync(resolve(root, result.doctor)));
-    assert.ok(existsSync(resolve(root, '.mawa/snapshots/stacks/nuxt-daredash@0.1.0/template/template.json')));
+    assert.ok(existsSync(resolve(root, '.mawa/snapshots/stacks/nuxt-daredash@0.2.0/template/template.json')));
     assert.equal(getStatus(root).nextApproval, 'setup-plan');
     assert.match(getNext(root).instructions.join('\n'), /setup-plan/);
+    const frozenCatalog = resolve(root, '.mawa/snapshots/stacks/nuxt-daredash@0.2.0/template/dependencies.json');
+    const originalCatalog = readFileSync(frozenCatalog, 'utf8');
+    writeFileSync(frozenCatalog, originalCatalog.replace('"4.6.4"', '"4.6.5"'));
+    assert.throws(() => approveCurrentGate(root), /changed since planning/);
+    writeFileSync(frozenCatalog, originalCatalog);
     const approval = approveCurrentGate(root, 'The setup plan was reviewed by a human.');
     assert.equal(approval.currentStage, 'setup-apply');
     assert.ok(existsSync(resolve(root, 'docs/mawa/handoffs/setup-agent.md')));
@@ -387,6 +392,11 @@ test('runs only the confirmed scaffold recipe and records evidence before propos
     approveCurrentGate(root);
     createSetupPlan(root, { appRoot: 'web' });
     approveCurrentGate(root);
+    const catalogPath = resolve(root, '.mawa/snapshots/stacks/nuxt-daredash@0.2.0/template/dependencies.json');
+    const catalogContent = readFileSync(catalogPath, 'utf8');
+    writeFileSync(catalogPath, catalogContent.replace('"4.6.4"', '"4.6.5"'));
+    assert.throws(() => executeSetupScaffold(root, { confirmed: true }), /evidence has changed/);
+    writeFileSync(catalogPath, catalogContent);
     const result = executeSetupScaffold(root, {
       confirmed: true,
       runner: () => {

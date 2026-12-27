@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Centralize Nuxt stack dependency and scaffold versions in a versioned catalog,
+  shared by plans and execution and included in setup approval evidence.
 - Validate Nuxt setup with a real temporary project and a repeatable test fixture.
 - Record the completed setup gate and track generated application files.
 - Correct the pinned setup dependencies, generated landing and route process check.

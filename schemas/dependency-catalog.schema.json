@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MAWA dependency catalog",
+  "type": "object",
+  "required": ["schemaVersion", "packages", "tools"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "verifiedAt": { "type": "string", "format": "date" },
+    "packages": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "object", "required": ["version"], "properties": { "source": { "const": "npm" }, "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$" } }, "additionalProperties": false },
+          { "type": "object", "required": ["source", "repository", "commit"], "properties": { "source": { "const": "github" }, "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" }, "commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" }, "tag": { "type": "string" } }, "additionalProperties": false }
+        ]
+      }
+    },
+    "tools": { "type": "object", "additionalProperties": { "type": "object", "required": ["commandName", "version"], "properties": { "commandName": { "type": "string" }, "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$" } }, "additionalProperties": false } }
+  },
+  "additionalProperties": false
+}

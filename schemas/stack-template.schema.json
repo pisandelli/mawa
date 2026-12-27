@@ -11,6 +11,7 @@
     "profile": { "type": "string", "minLength": 1 },
     "runtime": { "type": "object", "required": ["node"], "properties": { "node": { "type": "string" } } },
     "packageManager": { "const": "pnpm" },
+    "dependencyCatalog": { "type": "string", "const": "dependencies.json" },
     "uiLibrary": { "type": "object", "required": ["name", "instructions"], "properties": { "name": { "type": "string" }, "instructions": { "type": "object" } } },
     "recipes": { "type": "array", "items": { "type": "string" } },
     "patches": { "type": "array", "items": { "type": "string" } },

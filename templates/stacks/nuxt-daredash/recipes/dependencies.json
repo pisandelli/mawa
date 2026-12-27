@@ -2,10 +2,10 @@
   "id": "install-nuxt-daredash-baseline",
   "approval": "explicit-per-recipe",
   "commands": [
-    { "executable": "pnpm", "arguments": ["add", "-E", "--allow-build=esbuild", "nuxt@4.6.4", "@pinia/nuxt@1.0.3", "pinia@4.1.0", "@vueuse/nuxt@15.0.0"] },
-    { "executable": "pnpm", "arguments": ["add", "-E", "-D", "@nuxt/eslint@1.17.0", "eslint@10.15.0", "typescript@5.9.3", "vue-tsc@3.4.5", "@iconify-json/lucide@1.2.169", "@iconify-json/svg-spinners@1.2.4"] },
-    { "executable": "pnpm", "arguments": ["add", "-E", "--allow-build=@pisandelli/daredash@https://codeload.github.com/pisandelli/daredash/tar.gz/328e7ef5fff7536043e2235d463f291b2ba3fced", "github:pisandelli/daredash#328e7ef5fff7536043e2235d463f291b2ba3fced"] },
-    { "when": { "templateLanguage": "pug" }, "executable": "pnpm", "arguments": ["add", "-E", "-D", "pug@3.0.4", "@types/pug@2.0.10", "@vue/language-plugin-pug@3.4.5"] }
+    { "executable": "pnpm", "arguments": ["add", "-E", "--allow-build=esbuild", { "package": "nuxt" }, { "package": "@pinia/nuxt" }, { "package": "pinia" }, { "package": "@vueuse/nuxt" }] },
+    { "executable": "pnpm", "arguments": ["add", "-E", "-D", { "package": "@nuxt/eslint" }, { "package": "eslint" }, { "package": "typescript" }, { "package": "vue-tsc" }, { "package": "@iconify-json/lucide" }, { "package": "@iconify-json/svg-spinners" }] },
+    { "executable": "pnpm", "arguments": ["add", "-E", { "allowBuild": "@pisandelli/daredash" }, { "package": "@pisandelli/daredash" }] },
+    { "when": { "templateLanguage": "pug" }, "executable": "pnpm", "arguments": ["add", "-E", "-D", { "package": "pug" }, { "package": "@types/pug" }, { "package": "@vue/language-plugin-pug" }] }
   ],
   "effects": ["Pins the MAWA baseline to the certified versions", "Adds DareDash from its verified Git tag commit"],
   "recovery": "Keep the lockfile. If a package resolution fails, record the output and revise the plan; do not substitute package versions or sources automatically."

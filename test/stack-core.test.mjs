@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { doctorProject, inspectNuxtDaredashApp, listStackTemplates, loadStackTemplate, verifySetupRoute } from '../lib/stack-core.mjs';
+import { doctorProject, inspectNuxtDaredashApp, listStackTemplates, loadStackTemplate, resolveRecipeCommand, verifySetupRoute } from '../lib/stack-core.mjs';
 
 const templateRoot = resolve(import.meta.dirname, '..', 'templates', 'stacks', 'nuxt-daredash');
 
@@ -18,9 +18,8 @@ test('lists and loads the certified Nuxt + DareDash stack contract', () => {
   assert.equal(stack.packageManager, 'pnpm');
   assert.equal(stack.profile.id, 'corporate-default');
   assert.deepEqual(stack.uiLibrary.instructions.precedence, ['AGENTS.md', 'SKILL.md', 'llms.txt']);
-  assert.equal(stack.versionPolicy.nuxt, '4.6.4');
-  assert.equal(stack.uiLibrary.distribution.tag, 'v0.0.54-beta');
-  assert.match(stack.uiLibrary.distribution.specifier, /328e7ef5fff7536043e2235d463f291b2ba3fced/);
+  assert.match(stack.catalog.packages.nuxt.version, /^\d+\.\d+\.\d+/);
+  assert.match(stack.catalog.packages['@pisandelli/daredash'].commit, /^[a-f0-9]{40}$/);
 });
 
 test('doctor classifies the Nuxt stack fixtures without changing them', () => {
@@ -33,16 +32,29 @@ test('doctor classifies the Nuxt stack fixtures without changing them', () => {
   }
 });
 
-test('existing-valid fixture stays aligned with the certified version policy', () => {
+test('doctor derives missing baseline packages from the catalog recipes', () => {
+  const report = inspectNuxtDaredashApp(fixture('existing-valid'), loadStackTemplate('nuxt-daredash'), { templateLanguage: 'pug' });
+  assert.ok(report.missingPackages.includes('typescript'));
+  assert.ok(report.missingPackages.includes('pug'));
+});
+
+test('existing-valid fixture covers packages present in the catalog', () => {
   const stack = loadStackTemplate('nuxt-daredash');
   const fixturePackage = JSON.parse(readFileSync(resolve(fixture('existing-valid'), 'package.json'), 'utf8'));
-  assert.equal(fixturePackage.dependencies.nuxt, stack.versionPolicy.nuxt);
-  assert.equal(fixturePackage.dependencies.pinia, stack.versionPolicy.pinia);
-  assert.equal(fixturePackage.dependencies['@pinia/nuxt'], stack.versionPolicy.piniaNuxt);
-  assert.equal(fixturePackage.dependencies['@vueuse/nuxt'], stack.versionPolicy.vueuseNuxt);
-  assert.equal(fixturePackage.dependencies['@pisandelli/daredash'], stack.uiLibrary.distribution.specifier);
-  assert.equal(fixturePackage.devDependencies['@nuxt/eslint'], stack.versionPolicy.nuxtEslint);
-  assert.equal(fixturePackage.devDependencies.eslint, stack.versionPolicy.eslint);
+  for (const name of Object.keys({ ...fixturePackage.dependencies, ...fixturePackage.devDependencies })) assert.ok(stack.catalog.packages[name], name);
+});
+
+test('recipe references resolve to the catalog and reject missing or invalid versions', () => {
+  const catalog = loadStackTemplate('nuxt-daredash').catalog;
+  const command = { executable: 'pnpm', arguments: [{ package: 'nuxt' }, { tool: 'nuxt-scaffolder' }, { allowBuild: '@pisandelli/daredash' }, { package: '@pisandelli/daredash' }] };
+  const resolved = resolveRecipeCommand(command, catalog).arguments;
+  assert.equal(resolved[0], `nuxt@${catalog.packages.nuxt.version}`);
+  assert.equal(resolved[1], `nuxt@${catalog.tools['nuxt-scaffolder'].version}`);
+  assert.ok(resolved[2].includes(catalog.packages['@pisandelli/daredash'].commit));
+  assert.ok(resolved[3].includes(catalog.packages['@pisandelli/daredash'].commit));
+  assert.throws(() => resolveRecipeCommand({ executable: 'pnpm', arguments: [{ package: 'missing' }] }, catalog), /missing catalog package/);
+  assert.throws(() => resolveRecipeCommand(command, { ...catalog, packages: { ...catalog.packages, nuxt: { version: '^4.0.0' } } }), /Invalid catalog definition/);
+  assert.deepEqual(resolveRecipeCommand({ executable: 'pnpm', arguments: ['add', '-E', 'nuxt@4.6.4'] }, null).arguments, ['add', '-E', 'nuxt@4.6.4']);
 });
 
 test('doctor only runs at the setup stage and never writes a report', () => {

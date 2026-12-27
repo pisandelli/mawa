@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-12-27",
+  "packages": {
+    "nuxt": { "version": "4.6.4" },
+    "@pinia/nuxt": { "version": "1.0.3" },
+    "pinia": { "version": "4.1.0" },
+    "@vueuse/nuxt": { "version": "15.0.0" },
+    "@nuxt/eslint": { "version": "1.17.0" },
+    "eslint": { "version": "10.15.0" },
+    "typescript": { "version": "5.9.3" },
+    "vue-tsc": { "version": "3.4.5" },
+    "@iconify-json/lucide": { "version": "1.2.169" },
+    "@iconify-json/svg-spinners": { "version": "1.2.4" },
+    "pug": { "version": "3.0.4" },
+    "@types/pug": { "version": "2.0.10" },
+    "@vue/language-plugin-pug": { "version": "3.4.5" },
+    "@pisandelli/daredash": { "source": "github", "repository": "pisandelli/daredash", "tag": "v0.0.54-beta", "commit": "328e7ef5fff7536043e2235d463f291b2ba3fced" }
+  },
+  "tools": {
+    "nuxt-scaffolder": { "commandName": "nuxt", "version": "4.2.0" }
+  }
+}

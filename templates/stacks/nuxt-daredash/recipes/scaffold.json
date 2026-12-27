@@ -4,7 +4,7 @@
   "approval": "explicit-per-recipe",
   "command": {
     "executable": "pnpm",
-    "arguments": ["create", "nuxt@4.2.0", "{{appRoot}}", "--template", "minimal", "--packageManager", "pnpm", "--no-gitInit", "--no-install"]
+    "arguments": ["create", { "tool": "nuxt-scaffolder" }, "{{appRoot}}", "--template", "minimal", "--packageManager", "pnpm", "--no-gitInit", "--no-install"]
   },
   "source": "https://nuxt.com/docs/4.x/api/commands/init",
   "effects": ["Creates a Nuxt project in appRoot without installing dependencies"],

@@ -436,7 +436,7 @@ export async function runCli(argv = process.argv.slice(2)) {
     return;
   }
   if (command === 'doctor') {
-    const report = doctorProject(root, { stack: options.stack, appRoot: options['app-root'] });
+    const report = doctorProject(root, { stack: options.stack, appRoot: options['app-root'], templateLanguage: options['template-language'] });
     if (options.json) return console.log(JSON.stringify(report, null, 2));
     console.log(`\nMAWA doctor — ${report.template.label}\n\nApp root: ${report.appRoot}\nTipo de projeto: ${report.projectKind}\nBaseline: ${report.baseline}\nConfiguração Nuxt: ${report.config.status}\nPágina /: ${report.landingPage.exists ? 'encontrada' : 'ausente'}\nPacotes ausentes: ${report.missingPackages.length ? report.missingPackages.join(', ') : 'nenhum'}\nInstruções DareDash locais: ${report.uiInstructions.resolvedLocalFiles.length ? report.uiInstructions.resolvedLocalFiles.join(', ') : 'não encontradas; use a fonte oficial registrada'}\n\nEste diagnóstico não alterou arquivos. Execute “mawa setup” para criar um plano de setup revisável.`);
     return;
